@@ -284,6 +284,12 @@ public class TaskInfo {
     public ActivityInfo topActivityInfo;
 
     /**
+     * Whether the top application in this task is locked.
+     * @hide
+     */
+    public boolean isTopAppLocked;
+
+    /**
      * Whether this task is resizable. Unlike {@link #resizeMode} (which is what the top activity
      * supports), this is what the system actually uses for resizability based on other policy and
      * developer options.
@@ -498,6 +504,7 @@ public class TaskInfo {
         topActivityInfo = other.topActivityInfo != null
                 ? new ActivityInfo(other.topActivityInfo)
                 : null;
+        isTopAppLocked = other.isTopAppLocked;
         isResizeable = other.isResizeable;
         minWidth = other.minWidth;
         minHeight = other.minHeight;
@@ -742,6 +749,7 @@ public class TaskInfo {
         lastParentTaskIdBeforePip = source.readInt();
         displayCutoutInsets = source.readTypedObject(Rect.CREATOR);
         topActivityInfo = source.readTypedObject(ActivityInfo.CREATOR);
+        isTopAppLocked = source.readBoolean();
         isResizeable = source.readBoolean();
         minWidth = source.readInt();
         minHeight = source.readInt();
@@ -804,6 +812,7 @@ public class TaskInfo {
         dest.writeInt(lastParentTaskIdBeforePip);
         dest.writeTypedObject(displayCutoutInsets, flags);
         dest.writeTypedObject(topActivityInfo, flags);
+        dest.writeBoolean(isTopAppLocked);
         dest.writeBoolean(isResizeable);
         dest.writeInt(minWidth);
         dest.writeInt(minHeight);

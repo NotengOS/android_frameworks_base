@@ -47,6 +47,7 @@ import com.android.systemui.shade.LargeScreenHeaderHelper
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.shared.R as sharedR
 import com.android.systemui.util.ui.value
+import com.nothing.systemui.shared.clocks.NTClockController
 import dagger.Lazy
 import javax.inject.Inject
 import kotlinx.coroutines.DisposableHandle
@@ -109,6 +110,30 @@ constructor(
     ): ConstraintSet {
         // Add constraint between rootView and clockContainer
         applyDefaultConstraints(constraintSet)
+        if (clock is NTClockController) {
+            constraintSet.constrainHeight(ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL, WRAP_CONTENT)
+            constraintSet.connect(
+                ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                START,
+                PARENT_ID,
+                START,
+                0,
+            )
+            if (constraintSet.getConstraint(R.id.keyguard_slice_view) != null) {
+                constraintSet.connect(
+                    R.id.keyguard_slice_view,
+                    TOP,
+                    R.id.small_clock_guideline_top,
+                    BOTTOM,
+                )
+                constraintSet.connect(
+                    ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                    TOP,
+                    R.id.keyguard_slice_view,
+                    BOTTOM,
+                )
+            }
+        }
         getNonTargetClockFace(clock).applyConstraints(constraintSet)
         getTargetClockFace(clock).applyConstraints(constraintSet)
 

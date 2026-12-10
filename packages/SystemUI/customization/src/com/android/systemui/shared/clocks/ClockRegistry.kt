@@ -348,7 +348,16 @@ open class ClockRegistry(
                 logger.e("Failed to parse clock settings", ex)
                 null
             }
-        settings = result
+        settings =
+            if (result != null && (result.clockId == "NDOT" || result.clockId == "LONDON_UG")) {
+                result.copy(clockId = "${result.clockId}_16b").apply {
+                    metadata = result.metadata
+                }.also {
+                    applySettings(it)
+                }
+            } else {
+                result
+            }
     }
 
     @OpenForTesting

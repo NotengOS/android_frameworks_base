@@ -22,8 +22,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Resources
+import android.database.ContentObserver
 import android.icu.util.TimeZone as IcuTimeZone
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.Trace
+import android.os.UserHandle
 import android.provider.Settings.Global.ZEN_MODE_IMPORTANT_INTERRUPTIONS
 import android.provider.Settings.Global.ZEN_MODE_OFF
 import android.util.TypedValue
@@ -74,6 +79,7 @@ import com.android.systemui.shared.regionsampling.RegionSampler
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.BatteryController.BatteryStateChangeCallback
 import com.android.systemui.statusbar.policy.ConfigurationController
+import com.nothing.keyguard.KeyguardAdjustClockConstants
 import com.android.systemui.statusbar.policy.ZenModeController
 import com.android.systemui.statusbar.policy.domain.interactor.ZenModeInteractor
 import com.android.systemui.util.annotations.DeprecatedSysuiVisibleForTesting
@@ -235,6 +241,8 @@ constructor(
                 override fun onViewDetachedFromWindow(p0: View) {}
             }
         clock.largeClock.view.addOnAttachStateChangeListener(largeClockOnAttachStateChangeListener)
+        clock.events.onDateChanged()
+        updateClockFaceSettings(clock)
     }
 
     @VisibleForTesting
@@ -356,12 +364,60 @@ constructor(
             }
         }
 
+    private var curAlignment = KeyguardAdjustClockConstants.ALIGNMENT_CENTER
+    private var curClockSize = KeyguardAdjustClockConstants.CLOCK_SIZE_NORMAL
+    private var isClockFaceTransitionEnabled = false
+
+    private fun updateClockFaceSettings(targetClock: ClockController? = clock, refreshAll: Boolean = true) {
+        if (refreshAll) {
+            curAlignment = KeyguardAdjustClockConstants.getAlignmentState(context)
+            curClockSize = KeyguardAdjustClockConstants.getSizeState(context)
+            isClockFaceTransitionEnabled =
+                KeyguardAdjustClockConstants.isClockFaceTransitionEnabled(context)
+        }
+        val isCentered = curAlignment == KeyguardAdjustClockConstants.ALIGNMENT_CENTER
+        val isNormalSize = curClockSize == KeyguardAdjustClockConstants.CLOCK_SIZE_NORMAL
+        targetClock?.let {
+            it.smallClock.events.onClockFaceChanged(
+                isCentered,
+                isNormalSize,
+                isClockFaceTransitionEnabled,
+            )
+            it.largeClock.events.onClockFaceChanged(
+                isCentered,
+                isNormalSize,
+                isClockFaceTransitionEnabled,
+            )
+        }
+    }
+
+    private val clockSettingsObserve =
+        object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                super.onChange(selfChange, uri)
+                when (uri) {
+                    KeyguardAdjustClockConstants.URI_CLOCK_ALIGNMENT ->
+                        curAlignment = KeyguardAdjustClockConstants.getAlignmentState(context)
+                    KeyguardAdjustClockConstants.URI_CLOCK_SIZE ->
+                        curClockSize = KeyguardAdjustClockConstants.getSizeState(context)
+                    KeyguardAdjustClockConstants.URI_CLOCKFACE_TRANSITION ->
+                        isClockFaceTransitionEnabled =
+                            KeyguardAdjustClockConstants.isClockFaceTransitionEnabled(context)
+                }
+                updateClockFaceSettings(clock, refreshAll = uri == null)
+            }
+        }
+
     private val localeBroadcastReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 clock?.run {
-                    events.onLocaleChanged(Locale.getDefault())
-                    events.onTimeFormatChanged(getTimeFormatKind())
+                    if (intent.action == Intent.ACTION_DATE_CHANGED) {
+                        events.onDateChanged()
+                    } else {
+                        events.onLocaleChanged(Locale.getDefault())
+                        events.onTimeFormatChanged(getTimeFormatKind())
+                    }
                 }
             }
         }
@@ -390,6 +446,21 @@ constructor(
             override fun onUserSwitchComplete(userId: Int) {
                 clock?.run { events.onTimeFormatChanged(getTimeFormatKind(userId)) }
                 zenModeCallback.onNextAlarmChanged()
+                updateClockFaceSettings()
+            }
+
+            override fun onStartedWakingUp() {
+                clock?.run {
+                    smallClock.events.onStartedWakingUp()
+                    largeClock.events.onStartedWakingUp()
+                }
+            }
+
+            override fun onStartedGoingToSleep(why: Int) {
+                clock?.run {
+                    smallClock.events.onStartedGoingToSleep(isKeyguardVisible)
+                    largeClock.events.onStartedGoingToSleep(isKeyguardVisible)
+                }
             }
 
             override fun onWeatherDataChanged(data: WeatherData) {
@@ -490,8 +561,30 @@ constructor(
 
         broadcastDispatcher.registerReceiver(
             localeBroadcastReceiver,
-            IntentFilter(Intent.ACTION_LOCALE_CHANGED),
+            IntentFilter().apply {
+                addAction(Intent.ACTION_LOCALE_CHANGED)
+                addAction(Intent.ACTION_DATE_CHANGED)
+            },
         )
+        context.contentResolver.registerContentObserver(
+            KeyguardAdjustClockConstants.URI_CLOCK_ALIGNMENT,
+            true,
+            clockSettingsObserve,
+            UserHandle.USER_ALL,
+        )
+        context.contentResolver.registerContentObserver(
+            KeyguardAdjustClockConstants.URI_CLOCK_SIZE,
+            true,
+            clockSettingsObserve,
+            UserHandle.USER_ALL,
+        )
+        context.contentResolver.registerContentObserver(
+            KeyguardAdjustClockConstants.URI_CLOCKFACE_TRANSITION,
+            true,
+            clockSettingsObserve,
+            UserHandle.USER_ALL,
+        )
+        updateClockFaceSettings()
         configurationController.addCallback(configListener)
         batteryController.addCallback(batteryCallback)
         keyguardUpdateMonitor.registerCallback(keyguardUpdateMonitorCallback)
@@ -520,6 +613,7 @@ constructor(
         logger.i("unregisterListeners(isPreview = $isPreview)")
 
         broadcastDispatcher.unregisterReceiver(localeBroadcastReceiver)
+        context.contentResolver.unregisterContentObserver(clockSettingsObserve)
         configurationController.removeCallback(configListener)
         batteryController.removeCallback(batteryCallback)
         keyguardUpdateMonitor.removeCallback(keyguardUpdateMonitorCallback)
@@ -605,12 +699,17 @@ constructor(
             return
         }
 
+        val isDozing = doze >= DOZE_TICKRATE_THRESHOLD
         clock?.run {
             Trace.beginSection("$TAG#smallClock.animations.doze")
             smallClock.animations.doze(doze)
+            smallClock.events.onDozeAmountChanged(doze, doze)
+            smallClock.events.onDozeChanged(isDozing)
             Trace.endSection()
             Trace.beginSection("$TAG#largeClock.animations.doze")
             largeClock.animations.doze(doze)
+            largeClock.events.onDozeAmountChanged(doze, doze)
+            largeClock.events.onDozeChanged(isDozing)
             Trace.endSection()
         }
         smallTimeListener?.update(doze < DOZE_TICKRATE_THRESHOLD)

@@ -32,8 +32,8 @@ import com.android.systemui.plugins.keyguard.ui.clocks.ClockMessageBuffers;
 import com.android.systemui.res.R;
 import com.android.systemui.shade.ShadeDisplayAware;
 import com.android.systemui.shared.clocks.ClockRegistry;
-import com.android.systemui.shared.clocks.DefaultClockProvider;
 import com.android.systemui.util.ThreadAssert;
+import com.nothing.systemui.shared.clocks.NTClockProvider;
 
 import dagger.Module;
 import dagger.Provides;
@@ -64,7 +64,8 @@ public abstract class ClockRegistryModule {
                 mainDispatcher,
                 bgDispatcher,
                 /* handleAllUsers= */ true,
-                new DefaultClockProvider(
+                new NTClockProvider(
+                        context,
                         layoutInflater,
                         resources,
                         vibrator

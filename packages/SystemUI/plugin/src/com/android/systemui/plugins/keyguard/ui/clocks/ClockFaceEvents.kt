@@ -14,12 +14,15 @@
 package com.android.systemui.plugins.keyguard.ui.clocks
 
 import android.content.Context
+import android.graphics.Point
 import com.android.systemui.monet.ColorScheme
+import com.android.systemui.plugins.annotations.GeneratedImport
 import com.android.systemui.plugins.annotations.ProtectedInterface
 import com.android.systemui.plugins.keyguard.VRect
 
 /** Events that have specific data about the related face */
 @ProtectedInterface
+@GeneratedImport("android.graphics.Point")
 interface ClockFaceEvents {
     /** Call every tick to update the rendered time */
     fun onTimeTick()
@@ -53,6 +56,24 @@ interface ClockFaceEvents {
 
     /** Called to notify the clock about its display. */
     fun onSecondaryDisplayChanged(onSecondaryDisplay: Boolean)
+
+    fun onDozeChanged(dozing: Boolean) {}
+
+    fun onScreenOff(screenOff: Boolean) {}
+
+    fun onStartedWakingUp() {}
+
+    fun onStartedGoingToSleep(isKeyguardVisible: Boolean) {}
+
+    fun onDozeAmountChanged(linear: Float, eased: Float) {}
+
+    fun onWakefulnessStateChanged(isWakingUp: Boolean, tapPosition: Point) {}
+
+    fun onClockFaceChanged(
+        isCentered: Boolean,
+        isNormalSize: Boolean,
+        isClockFaceTransitionEnabled: Boolean,
+    ) {}
 }
 
 /** Contains Theming information for the clock face */
@@ -65,6 +86,9 @@ data class ThemeConfig(
      * value denotes that we should use the seed color for the current system theme.
      */
     val seedColor: Int?,
+
+    /** Selected clock color id from WallpaperPicker metadata. */
+    val metadataSelectedColorId: String = "DEFAULT",
 ) {
     fun getDefaultColor(context: Context): Int {
         return when {

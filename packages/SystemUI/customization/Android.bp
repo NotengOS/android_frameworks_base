@@ -52,6 +52,7 @@ android_library {
         "kotlinx_coroutines_android",
     ],
     resource_dirs: ["res"],
+    asset_dirs: ["assets"],
     min_sdk_version: "current",
     plugins: ["dagger2-compiler"],
     kotlincflags: ["-Xjvm-default=all"],

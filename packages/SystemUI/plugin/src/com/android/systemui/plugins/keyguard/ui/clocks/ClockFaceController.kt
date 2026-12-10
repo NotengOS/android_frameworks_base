@@ -45,6 +45,12 @@ interface ClockFaceController {
     /** Triggers for various animations */
     val animations: ClockAnimations
 
+    fun updateClockface(
+        isCentered: Boolean,
+        isNormalSize: Boolean,
+        isClockFaceTransitionEnabled: Boolean,
+    ) {}
+
     companion object {
         fun ClockFaceController.updateTheme(mutateTheme: (ThemeConfig) -> ThemeConfig) {
             val theme = mutateTheme(this.theme)

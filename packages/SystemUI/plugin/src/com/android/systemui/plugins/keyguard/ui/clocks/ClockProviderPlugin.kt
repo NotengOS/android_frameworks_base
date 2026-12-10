@@ -71,4 +71,7 @@ data class ClockMetadata(
      * w/o crashing, but can consider it deprecated and the id reserved.
      */
     val replacementTarget: ClockId? = null,
+
+    /** Whether this clock supports dynamic clockface transition animation. */
+    val supportTransition: Boolean = false,
 )

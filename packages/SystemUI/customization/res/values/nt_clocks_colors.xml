@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="clock_dot_color">#d71921</color>
+    <color name="clock_highlight_color">#ffc700</color>
+</resources>

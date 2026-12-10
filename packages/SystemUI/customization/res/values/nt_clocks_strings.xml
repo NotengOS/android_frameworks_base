@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string translatable="false" name="clock_id_general">GENERAL</string>
+    <string translatable="false" name="clock_id_gooey">GOOEY</string>
+    <string translatable="false" name="clock_id_graphic">GRAPHIC</string>
+    <string translatable="false" name="clock_id_london_ug">LONDON_UG</string>
+    <string translatable="false" name="clock_id_london_ug_16b">LONDON_UG_16b</string>
+    <string translatable="false" name="clock_id_micrographics">MICROGRAPHICS</string>
+    <string translatable="false" name="clock_id_ndot">NDOT</string>
+    <string translatable="false" name="clock_id_ndot_16b">NDOT_16b</string>
+    <string translatable="false" name="clock_id_nsegments">NSEGMENTS</string>
+    <string translatable="false" name="clock_id_ntype">DEFAULT</string>
+    <string translatable="false" name="clock_id_old_quick_look">OLD_QUICKLOOK</string>
+    <string translatable="false" name="clock_id_polyline">POLYLINE</string>
+    <string translatable="false" name="clock_id_space_age">SPACE_AGE</string>
+    <string translatable="false" name="clock_image_placeholder">?</string>
+    <string translatable="false" name="clock_old_quick_look_image_placeholder">__°</string>
+    <string translatable="false" name="clock_text_placeholder">: )</string>
+    <string translatable="false" name="micrographics_meeting_ago">AGO</string>
+    <string translatable="false" name="micrographics_meeting_cnt_now">NOW</string>
+    <string translatable="false" name="micrographics_meeting_min_suffix">MIN</string>
+    <string translatable="false" name="micrographics_meeting_started">STARTED</string>
+    <string translatable="false" name="micrographics_meeting_starting">STARTING</string>
+    <string translatable="false" name="micrographics_meeting_starting_in">STARTING IN</string>
+    <string translatable="false" name="quick_look_widget_calendar_in_time">in %d min</string>
+    <string translatable="false" name="quick_look_widget_calendar_now">now</string>
+    <string translatable="false" name="quick_look_widget_calendar_tomorrow">Tomorrow</string>
+    <string translatable="false" name="quick_look_widget_calendar_yesterday">Yesterday</string>
+    <string translatable="false" name="nt_system_ui_aod_date_pattern">EEEMMMd</string>
+    <string name="clock_id_ntype_16b" translatable="false">DEFAULT</string>
+</resources>

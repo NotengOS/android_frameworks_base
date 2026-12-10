@@ -14,14 +14,17 @@
 package com.android.systemui.plugins.keyguard.ui.clocks
 
 import android.content.Context
+import android.content.res.Resources
 import android.icu.util.TimeZone
 import android.text.format.DateFormat
+import com.android.systemui.plugins.annotations.GeneratedImport
 import com.android.systemui.plugins.annotations.ProtectedInterface
 import com.android.systemui.plugins.keyguard.VPointF
 import com.android.systemui.plugins.keyguard.VRectF
 import com.android.systemui.plugins.keyguard.data.model.AlarmData
 import com.android.systemui.plugins.keyguard.data.model.WeatherData
 import com.android.systemui.plugins.keyguard.data.model.ZenData
+import com.nothing.quicklook.calendar.CalendarSimpleData
 import java.util.Locale
 
 /** Denotes format kind that should be used when rendering the clock */
@@ -46,6 +49,8 @@ enum class TimeFormatKind {
 
 /** Events that should call when various rendering parameters change */
 @ProtectedInterface
+@GeneratedImport("android.content.res.Resources")
+@GeneratedImport("com.nothing.quicklook.calendar.CalendarSimpleData")
 interface ClockEvents {
     /** Call whenever timezone changes */
     fun onTimeZoneChanged(timeZone: TimeZone)
@@ -64,6 +69,14 @@ interface ClockEvents {
 
     /** Call with zen/dnd information */
     fun onZenDataChanged(data: ZenData)
+
+    fun onCalendarDataChanged(data: CalendarSimpleData?) {}
+
+    fun onWeatherDataChanged(data: com.nothing.quicklook.weather.WeatherData?) {}
+
+    fun onUiModeChanged(resources: Resources) {}
+
+    fun onDateChanged() {}
 }
 
 class ClockEventListeners {

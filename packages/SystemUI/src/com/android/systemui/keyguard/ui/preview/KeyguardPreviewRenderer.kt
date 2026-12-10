@@ -63,6 +63,7 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSec
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardPreviewClockViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardPreviewSmartspaceViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardPreviewViewModel
+import com.nothing.systemui.shared.clocks.view.NTClockView
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordancesCombinedViewModel
 import com.android.systemui.monet.ColorScheme
 import com.android.systemui.plugins.keyguard.data.model.WeatherData
@@ -459,6 +460,8 @@ constructor(
             clock.smallClock.events.onThemeChanged(theme)
             clock.largeClock.events.onThemeChanged(theme)
         }
+        (clock.smallClock.view as? NTClockView)?.setIsPreviewClockView(true)
+        (clock.largeClock.view as? NTClockView)?.setIsPreviewClockView(true)
         // In clock preview, we should have a seed color for clock
         // before setting clock to clockEventController to avoid updateColor with seedColor == null
         // So in update colors, it should already have the correct theme in clockFaceController

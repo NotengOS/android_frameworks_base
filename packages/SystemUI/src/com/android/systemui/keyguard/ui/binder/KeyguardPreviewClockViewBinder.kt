@@ -35,6 +35,8 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockController
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockFaceController.Companion.updateTheme
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockPreviewConfig
+import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
+import com.android.systemui.res.R
 import com.android.systemui.shared.clocks.ClockRegistry
 import com.android.systemui.shared.quickaffordance.shared.model.KeyguardPreviewConstants.DIM_ALPHA
 import kotlinx.coroutines.flow.combine
@@ -148,6 +150,14 @@ object KeyguardPreviewClockViewBinder {
             }
         previewClock.largeClock.layout.applyPreviewConstraints(configWithUpdatedLockId, cs)
         previewClock.smallClock.layout.applyPreviewConstraints(configWithUpdatedLockId, cs)
+        if (rootView.getViewById(R.id.keyguard_slice_view) != null) {
+            cs.connect(
+                ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                ConstraintSet.TOP,
+                R.id.keyguard_slice_view,
+                ConstraintSet.BOTTOM,
+            )
+        }
         cs.applyTo(rootView)
 
         // When previewClockSize is the initial value, make both clocks invisible to avoid flicker

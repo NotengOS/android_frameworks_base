@@ -24,14 +24,21 @@ import android.annotation.StyleRes;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.text.LineBreaker;
 import android.net.Uri;
 import android.os.Trace;
+import android.provider.Settings;
+import android.text.SpannableString;
 import android.text.TextUtils;
 import android.text.TextUtils.TruncateAt;
+import android.text.style.ImageSpan;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
@@ -110,15 +117,7 @@ public class KeyguardSliceView extends LinearLayout {
         mTitle.setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED);
     }
 
-    @Override
-    public void onVisibilityAggregated(boolean isVisible) {
-        super.onVisibilityAggregated(isVisible);
-        setLayoutTransition(isVisible ? mLayoutTransition : null);
-    }
-
-    /**
-     * Returns whether the current visible slice has a title/header.
-     */
+    /** Returns whether the current visible slice has a title/header. */
     public boolean hasHeader() {
         return mHasHeader;
     }
@@ -132,7 +131,7 @@ public class KeyguardSliceView extends LinearLayout {
         }
     }
 
-    Map<View, PendingIntent> showSlice(RowContent header, List<SliceContent> subItems) {
+    public Map<View, PendingIntent> showSlice(RowContent header, List<SliceContent> subItems) {
         Trace.beginSection("KeyguardSliceView#showSlice");
         mHasHeader = header != null;
         Map<View, PendingIntent> clickActions = new HashMap<>();
@@ -169,6 +168,7 @@ public class KeyguardSliceView extends LinearLayout {
                 button = new KeyguardSliceTextView(mContext);
                 button.setTextColor(blendedColor);
                 button.setTag(itemTag);
+                button.setShadowLayer(0f, 0f, 0f, 0);
                 final int viewIndex = i - (mHasHeader ? 1 : 0);
                 mRow.addView(button, viewIndex);
             }
@@ -180,7 +180,6 @@ public class KeyguardSliceView extends LinearLayout {
             clickActions.put(button, pendingIntent);
 
             final SliceItem titleItem = rc.getTitleItem();
-            button.setText(titleItem == null ? null : titleItem.getText());
             button.setContentDescription(rc.getContentDescription());
 
             Drawable iconDrawable = null;
@@ -200,7 +199,8 @@ public class KeyguardSliceView extends LinearLayout {
                     iconDrawable.setBounds(0, 0, Math.max(width, 1), iconSize);
                 }
             }
-            button.setCompoundDrawablesRelative(iconDrawable, null, null, null);
+            setText(titleItem == null ? null : titleItem.getText(), iconDrawable, button, mIconSize,
+                    blendedColor, mContext);
             button.setOnClickListener(mOnClickListener);
             button.setClickable(pendingIntent != null);
         }
@@ -211,6 +211,14 @@ public class KeyguardSliceView extends LinearLayout {
             if (!clickActions.containsKey(child)) {
                 mRow.removeView(child);
                 i--;
+            }
+        }
+
+        final int rowChildren = mRow.getChildCount();
+        for (int i = 0; i < rowChildren; i++) {
+            View child = mRow.getChildAt(i);
+            if (child instanceof KeyguardSliceTextView) {
+                ((KeyguardSliceTextView) child).setRightPadding(i != rowChildren - 1);
             }
         }
 
@@ -419,12 +427,14 @@ public class KeyguardSliceView extends LinearLayout {
      * Representation of an item that appears under the clock on main keyguard message.
      */
     @VisibleForTesting
-    static class KeyguardSliceTextView extends TextView {
+    public static class KeyguardSliceTextView extends TextView {
 
         @StyleRes
-        private static int sStyleId = R.style.TextAppearance_Keyguard_Secondary;
+        private static int sStyleId = R.style.TextAppearance_Keyguard_Secondary_SliceView;
+        private boolean mRightPadding = false;
+        private boolean mExtraRightPadding = false;
 
-        KeyguardSliceTextView(Context context) {
+        public KeyguardSliceTextView(Context context) {
             super(context, null /* attrs */, 0 /* styleAttr */, sStyleId);
             onDensityOrFontScaleChanged();
             setEllipsize(TruncateAt.END);
@@ -445,16 +455,26 @@ public class KeyguardSliceView extends LinearLayout {
         }
 
         private void updatePadding() {
-            boolean hasText = !TextUtils.isEmpty(getText());
-            boolean isDate = Uri.parse(KeyguardSliceProvider.KEYGUARD_DATE_URI).equals(getTag());
-            int padding = (int) getContext().getResources()
-                    .getDimension(R.dimen.widget_horizontal_padding) / 2;
+            int gapRes = mExtraRightPadding
+                    ? R.dimen.widget_clock_date_gap
+                    : R.dimen.widget_horizontal_padding;
+            int rightPadding = mRightPadding
+                    ? (int) getContext().getResources().getDimension(gapRes)
+                    : 0;
+            setPaddingRelative(0, 0, rightPadding, 0);
             int iconPadding = (int) mContext.getResources()
                     .getDimension(R.dimen.widget_icon_padding);
-            // orientation is vertical, so add padding to top & bottom
-            setPadding(!isDate ? iconPadding : 0, padding, 0, hasText ? padding : 0);
-
             setCompoundDrawablePadding(iconPadding);
+        }
+
+        public void setRightPadding(boolean rightPadding) {
+            mRightPadding = rightPadding;
+            updatePadding();
+        }
+
+        public void setExtraRightPadding(boolean extraRightPadding) {
+            mExtraRightPadding = extraRightPadding;
+            updatePadding();
         }
 
         @Override
@@ -479,5 +499,55 @@ public class KeyguardSliceView extends LinearLayout {
                 }
             }
         }
+    }
+
+    public static void setText(CharSequence text, Drawable drawable, TextView textView,
+            int iconSize, int textColor, Context context) {
+        textView.setTextAppearance(R.style.TextAppearance_Keyguard_Secondary_SliceView);
+        if (drawable != null) {
+            drawable.setTint(textColor);
+            SpannableString spannableString = new SpannableString("  " + text);
+            drawable.setBounds(0, 0, iconSize, iconSize);
+            int offsetY = -((int) context.getResources()
+                    .getDimension(R.dimen.widget_horizontal_padding)) / 2;
+            CustomImageSpan imageSpan = new CustomImageSpan(drawable, offsetY);
+            ImageSpan spaceSpan = new ImageSpan(getSpace(iconSize, context), ImageSpan.ALIGN_BOTTOM);
+            spannableString.setSpan(imageSpan, 0, 1, SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+            spannableString.setSpan(spaceSpan, 1, 2, SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+            textView.setText(spannableString);
+            return;
+        }
+        textView.setText(text);
+    }
+
+    public static class CustomImageSpan extends ImageSpan {
+        private final int offsetY;
+
+        public CustomImageSpan(Drawable drawable, int offsetY) {
+            super(drawable);
+            this.offsetY = offsetY;
+        }
+
+        @Override
+        public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
+                int top, int y, int bottom, Paint paint) {
+            canvas.save();
+            canvas.translate(0f, offsetY);
+            super.draw(canvas, text, start, end, x, top, y, bottom, paint);
+            canvas.restore();
+        }
+    }
+
+    private static Drawable getSpace(int iconSize, Context context) {
+        int size = Math.max(iconSize, 1);
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint();
+        paint.setAlpha(0);
+        int width = (int) context.getResources().getDimension(R.dimen.widget_horizontal_padding);
+        canvas.drawRect(0f, 0f, width, width, paint);
+        BitmapDrawable spaceDrawable = new BitmapDrawable(context.getResources(), bitmap);
+        spaceDrawable.setBounds(0, 0, width, width);
+        return spaceDrawable;
     }
 }

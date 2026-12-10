@@ -24,8 +24,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Resources
 import android.content.theming.ThemeStyle
+import android.graphics.Color
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
+import android.icu.text.DateFormat
+import android.icu.text.DisplayContext
 import android.os.Handler
 import android.provider.Settings
 import android.util.Log
@@ -37,18 +40,25 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.window.InputTransferToken
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.constraintlayout.widget.ConstraintSet.END
+import androidx.constraintlayout.widget.ConstraintSet.MATCH_CONSTRAINT
 import androidx.constraintlayout.widget.ConstraintSet.PARENT_ID
 import androidx.constraintlayout.widget.ConstraintSet.START
 import androidx.constraintlayout.widget.ConstraintSet.TOP
+import androidx.constraintlayout.widget.ConstraintSet.WRAP_CONTENT
 import com.android.app.tracing.coroutines.runBlockingTraced as runBlocking
 import com.android.keyguard.ClockEventController
+import com.android.keyguard.KeyguardSliceView
 import com.android.systemui.Flags
 import com.android.systemui.animation.view.LaunchableImageView
 import com.android.systemui.biometrics.domain.interactor.UdfpsOverlayInteractor
 import com.android.systemui.broadcast.BroadcastDispatcher
+import com.android.systemui.customization.R as customizationR
 import com.android.systemui.customization.clocks.R as clocksR
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
@@ -63,8 +73,11 @@ import com.android.systemui.keyguard.ui.view.layout.sections.DefaultShortcutsSec
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardPreviewClockViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardPreviewSmartspaceViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardPreviewViewModel
+import com.nothing.keyguard.KeyguardAdjustClockConstants
 import com.nothing.systemui.shared.clocks.view.NTClockView
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordancesCombinedViewModel
+import java.util.Date
+import java.util.Locale
 import com.android.systemui.monet.ColorScheme
 import com.android.systemui.plugins.keyguard.data.model.WeatherData
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockController
@@ -131,6 +144,7 @@ constructor(
     private var smartSpaceView: View? = null
     private var largeDateView: View? = null
     private var smallDateView: View? = null
+    private var previewSliceView: KeyguardSliceView? = null
 
     private val disposables = DisposableHandles()
     private var isDestroyed = false
@@ -305,6 +319,7 @@ constructor(
      */
     private fun setUpSmartspace(previewContext: Context, parentView: ConstraintLayout) {
         if (!lockscreenSmartspaceController.isEnabled) {
+            setUpPreviewSliceDate(previewContext, parentView)
             return
         }
 
@@ -324,6 +339,94 @@ constructor(
             parentView.addView(smallDateView)
         }
         cs.applyTo(parentView)
+    }
+
+    private fun setUpPreviewSliceDate(previewContext: Context, parentView: ConstraintLayout) {
+        previewSliceView?.let { existing ->
+            (existing.parent as? ViewGroup)?.removeView(existing)
+        }
+        val sliceView =
+            LayoutInflater.from(previewContext)
+                .inflate(R.layout.keyguard_slice_view, parentView, false) as KeyguardSliceView
+        previewSliceView = sliceView
+
+        val row = sliceView.findViewById<KeyguardSliceView.Row>(R.id.row)
+        val dateText =
+            try {
+                DateFormat.getInstanceForSkeleton(
+                        previewContext.getString(R.string.system_ui_aod_date_pattern),
+                        Locale.getDefault(),
+                    )
+                    .apply { setContext(DisplayContext.CAPITALIZATION_FOR_BEGINNING_OF_SENTENCE) }
+                    .format(Date())
+            } catch (_: Throwable) {
+                android.text.format.DateFormat.format("EEE, MMM d", System.currentTimeMillis())
+                    .toString()
+            }
+        val dateView = KeyguardSliceView.KeyguardSliceTextView(previewContext).apply {
+            text = dateText
+            setShadowLayer(0f, 0f, 0f, 0)
+        }
+        row?.addView(dateView)
+
+        parentView.addView(sliceView)
+        ConstraintSet().apply {
+            clone(parentView)
+            constrainWidth(R.id.keyguard_slice_view, MATCH_CONSTRAINT)
+            constrainHeight(R.id.keyguard_slice_view, WRAP_CONTENT)
+            connect(R.id.keyguard_slice_view, START, PARENT_ID, START, 0)
+            connect(R.id.keyguard_slice_view, END, PARENT_ID, END, 0)
+            connect(
+                R.id.keyguard_slice_view,
+                TOP,
+                PARENT_ID,
+                TOP,
+                previewViewModel.buildPreviewConfig().getSmallClockTopPadding(),
+            )
+            applyTo(parentView)
+        }
+    }
+
+    private fun updatePreviewSliceView(clock: ClockController) {
+        val sliceView = previewSliceView ?: return
+        val clockId = clock.config.id
+        val hideForEmbeddedDateClock =
+            clockId == context.getString(customizationR.string.clock_id_old_quick_look) ||
+                clockId == context.getString(customizationR.string.clock_id_micrographics)
+        sliceView.visibility = if (hideForEmbeddedDateClock) View.GONE else View.VISIBLE
+
+        val leftSpace = sliceView.findViewById<View>(R.id.left_space)
+        val lp = leftSpace?.layoutParams as? LinearLayout.LayoutParams
+        if (lp != null) {
+            val isLeft =
+                KeyguardAdjustClockConstants.getAlignmentState(context) ==
+                    KeyguardAdjustClockConstants.ALIGNMENT_LEFT || clockId == "GENERAL"
+            lp.weight = if (isLeft) 0f else 1f
+            lp.width =
+                if (isLeft) {
+                    context.resources.getDimensionPixelSize(customizationR.dimen.clock_padding_horizontal)
+                } else {
+                    0
+                }
+            leftSpace.layoutParams = lp
+        }
+
+        val theme = clock.smallClock.theme
+        val seedColor = theme.seedColor
+        val textColor =
+            if (seedColor != null && seedColor != -1) {
+                seedColor
+            } else if (theme.isDarkTheme) {
+                Color.WHITE
+            } else {
+                Color.BLACK
+            }
+        val row = sliceView.findViewById<ViewGroup>(R.id.row)
+        if (row != null) {
+            for (i in 0 until row.childCount) {
+                (row.getChildAt(i) as? TextView)?.setTextColor(textColor)
+            }
+        }
     }
 
     private fun setupKeyguardRootView(previewContext: Context, rootView: ConstraintLayout) {
@@ -471,6 +574,7 @@ constructor(
         clock.largeClock.events.onFontSettingChanged(
             resources.getDimensionPixelSize(clocksR.dimen.large_clock_text_size).toFloat()
         )
+        updatePreviewSliceView(clock)
     }
 
     @ThemeStyle.Type

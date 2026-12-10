@@ -25,6 +25,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import com.android.keyguard.KeyguardSliceView
 import com.android.keyguard.KeyguardSliceViewController
+import com.android.keyguard.KeyguardUpdateMonitor
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.dump.DumpManager
@@ -39,6 +40,7 @@ import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.res.R
 import com.android.systemui.settings.DisplayTracker
 import com.android.systemui.shade.ShadeDisplayAware
+import com.android.systemui.shared.clocks.ClockRegistry
 import com.android.systemui.statusbar.lockscreen.LockscreenSmartspaceController
 import com.android.systemui.statusbar.policy.ConfigurationController
 import javax.inject.Inject
@@ -60,6 +62,8 @@ constructor(
     val powerInteractor: PowerInteractor,
     val aodBurnInViewModel: AodBurnInViewModel,
     val keyguardSmartspaceViewModel: KeyguardSmartspaceViewModel,
+    val clockRegistry: ClockRegistry,
+    val keyguardUpdateMonitor: KeyguardUpdateMonitor,
 ) : KeyguardSection() {
     private lateinit var sliceView: KeyguardSliceView
     private var disposableHandle: DisposableHandle? = null
@@ -86,6 +90,7 @@ constructor(
                 powerInteractor,
             )
         controller.setupUri(null)
+        controller.setNothingDependencies(clockRegistry, keyguardUpdateMonitor)
         controller.init()
 
         disposableHandle?.dispose()
@@ -100,14 +105,13 @@ constructor(
 
     override fun applyConstraints(constraintSet: ConstraintSet) {
         if (smartspaceController.isEnabled) return
-        val dateWeatherPaddingStart = KeyguardSmartspaceViewModel.getDateWeatherStartMargin(context)
         constraintSet.apply {
             connect(
                 R.id.keyguard_slice_view,
                 ConstraintSet.START,
                 ConstraintSet.PARENT_ID,
                 ConstraintSet.START,
-                dateWeatherPaddingStart,
+                0,
             )
             connect(
                 R.id.keyguard_slice_view,
@@ -118,13 +122,22 @@ constructor(
                     R.id.split_shade_guideline
                 },
                 ConstraintSet.END,
+                0,
             )
             constrainHeight(R.id.keyguard_slice_view, ConstraintSet.WRAP_CONTENT)
 
             connect(
                 R.id.keyguard_slice_view,
                 ConstraintSet.TOP,
+                R.id.small_clock_guideline_top,
+                ConstraintSet.BOTTOM,
+            )
+            setElevation(R.id.keyguard_slice_view, 0f)
+
+            connect(
                 ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                ConstraintSet.TOP,
+                R.id.keyguard_slice_view,
                 ConstraintSet.BOTTOM,
             )
 
@@ -132,7 +145,7 @@ constructor(
                 R.id.smart_space_barrier_bottom,
                 Barrier.BOTTOM,
                 0,
-                *intArrayOf(R.id.keyguard_slice_view),
+                *intArrayOf(R.id.keyguard_slice_view, ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL),
             )
         }
     }

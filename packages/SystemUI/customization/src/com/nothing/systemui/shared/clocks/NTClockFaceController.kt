@@ -6,12 +6,14 @@
 package com.nothing.systemui.shared.clocks
 
 import android.graphics.Point
+import androidx.constraintlayout.widget.ConstraintSet
 import com.android.systemui.customization.clocks.view.DefaultClockFaceLayout
 import com.android.systemui.log.core.MessageBuffer
 import com.android.systemui.plugins.keyguard.VRect
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockFaceConfig
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockFaceController
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockFaceEvents
+import com.android.systemui.plugins.keyguard.ui.clocks.ClockPreviewConfig
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockTickRate
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
 import com.android.systemui.plugins.keyguard.ui.clocks.ThemeConfig
@@ -95,7 +97,27 @@ class NTClockFaceController(
         }
     }
 
-    override val layout: DefaultClockFaceLayout = DefaultClockFaceLayout(view).apply {
+    override val layout: DefaultClockFaceLayout = object : DefaultClockFaceLayout(view) {
+        override fun applyPreviewConstraints(
+            clockPreviewConfig: ClockPreviewConfig,
+            constraints: ConstraintSet,
+        ): ConstraintSet {
+            super.applyPreviewConstraints(clockPreviewConfig, constraints)
+            return constraints.apply {
+                constrainHeight(
+                    ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                    ConstraintSet.WRAP_CONTENT,
+                )
+                connect(
+                    ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
+                    ConstraintSet.START,
+                    ConstraintSet.PARENT_ID,
+                    ConstraintSet.START,
+                    0,
+                )
+            }
+        }
+    }.apply {
         views[0].id = if (isLargeClock) {
             ClockViewIds.LOCKSCREEN_CLOCK_VIEW_LARGE
         } else {

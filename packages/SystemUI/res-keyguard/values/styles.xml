@@ -151,6 +151,12 @@
         <item name="android:lineHeight">@dimen/widget_label_line_height</item>
     </style>
 
+    <style name="TextAppearance.Keyguard.Secondary.SliceView" parent="@style/TextAppearance.Keyguard.Secondary">
+        <item name="android:shadowColor">@android:color/transparent</item>
+        <item name="android:shadowRadius">0</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
     <style name="TextAppearance.Keyguard.BottomArea">
         <item name="android:textSize">14sp</item>
         <item name="android:maxLines">1</item>
